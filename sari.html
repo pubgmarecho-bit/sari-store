@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sari-Store Pro System</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .hidden { display: none; }
+        #interactive.viewport { position: relative; width: 100%; height: 250px; overflow: hidden; border-radius: 8px; }
+        #interactive.viewport canvas, video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+    </style>
+</head>
+<body class="bg-slate-100 font-sans min-h-screen">
+
+    <div id="login-screen" class="flex items-center justify-center h-screen p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md border-t-8 border-blue-600">
+            <h2 class="text-3xl font-extrabold mb-2 text-center text-gray-800">Sari-Store Pro</h2>
+            <p class="text-center text-gray-500 mb-8">Paki-login ang inyong account</p>
+            <div class="space-y-4">
+                <input id="login-user" type="text" placeholder="Username" class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                <input id="login-pass" type="password" placeholder="Password" class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                <button onclick="attemptLogin()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition">LOGIN</button>
+            </div>
+            <p class="text-xs text-center mt-6 text-gray-400 italic">Default Admin: user: admin | pass: admin123</p>
+        </div>
+    </div>
+
+    <div id="pos-interface" class="hidden">
+        <nav class="bg-blue-600 p-4 text-white flex justify-between items-center shadow-lg">
+            <h1 class="font-bold text-lg">🏪 Tindahan Mode</h1>
+            <div class="flex items-center gap-4">
+                <span id="active-user-display" class="bg-blue-500 px-3 py-1 rounded-full text-sm"></span>
+                <button onclick="logout()" class="bg-red-500 hover:bg-red-600 px-4 py-1 rounded-lg text-sm font-bold shadow">OUT</button>
+            </div>
+        </nav>
+
+        <main class="p-4 grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-1 space-y-4">
+                <div class="bg-white p-5 rounded-xl shadow-md">
+                    <h3 class="font-bold text-gray-700 mb-3 flex items-center gap-2">📸 Barcode Scanner</h3>
+                    <div id="interactive" class="viewport bg-black mb-4"></div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="startScanner()" class="bg-green-600 text-white py-2 rounded-lg font-bold">Start Cam</button>
+                        <button onclick="stopScanner()" class="bg-gray-400 text-white py-2 rounded-lg font-bold">Stop</button>
+                    </div>
+                    <input id="pos-barcode" type="text" placeholder="Barcode Number" class="w-full mt-4 p-3 border rounded-lg bg-gray-50">
+                    <div class="grid grid-cols-2 gap-2 mt-2">
+                        <button onclick="posAction('out')" class="bg-orange-500 text-white py-3 rounded-lg font-black text-lg shadow-md hover:bg-orange-600">BENTA</button>
+                        <button onclick="posAction('in')" class="bg-blue-500 text-white py-3 rounded-lg font-black text-lg shadow-md hover:bg-blue-600">STOCK IN</button>
+                    </div>
+                </div>
+                
+                <div class="bg-green-100 p-5 rounded-xl border-2 border-green-500">
+                    <p class="text-green-800 font-bold text-sm uppercase">Total Sales Today</p>
+                    <h2 id="pos-today-sales" class="text-4xl font-black text-green-700">₱0.00</h2>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 bg-white p-5 rounded-xl shadow-md">
+                <h3 class="font-bold text-gray-700 mb-4 uppercase text-sm tracking-widest border-b pb-2">Stocks Monitoring (Kakaunti to Marami)</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 text-gray-500 text-xs uppercase">
+                            <tr>
+                                <th class="p-3">Item Name</th>
+                                <th class="p-3 text-center">Price</th>
+                                <th class="p-3 text-center">Stock</th>
+                                <th class="p-3 text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pos-inventory-table"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="admin-interface" class="hidden">
+        <nav class="bg-gray-800 p-4 text-white flex justify-between items-center shadow-lg">
+            <h1 class="font-bold text-lg text-yellow-400">⚙️ OWNER'S ADMIN PANEL</h1>
+            <button onclick="logout()" class="bg-red-500 hover:bg-red-600 px-4 py-1 rounded-lg text-sm font-bold shadow">EXIT ADMIN</button>
+        </nav>
+
+        <main class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-yellow-500">
+                <h3 class="font-black text-gray-800 mb-4 uppercase">Manage Tinders / Users</h3>
+                <div class="space-y-3 mb-6 bg-gray-50 p-4 rounded-lg">
+                    <input id="adm-user-name" type="text" placeholder="Full Name / User" class="w-full p-2 border rounded">
+                    <input id="adm-user-pass" type="password" placeholder="Password" class="w-full p-2 border rounded">
+                    <button onclick="addUser()" class="w-full bg-yellow-500 text-black font-bold py-2 rounded hover:bg-yellow-400 transition">Add New User</button>
+                </div>
+                <ul id="user-list" class="divide-y italic text-sm text-gray-600"></ul>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-blue-500">
+                <h3 class="font-black text-gray-800 mb-4 uppercase">Add / Edit Products</h3>
+                <div class="space-y-3 bg-gray-50 p-4 rounded-lg">
+                    <div class="flex gap-2">
+                        <input id="adm-prod-barcode" type="text" placeholder="Scan/Type Barcode" class="flex-1 p-2 border rounded">
+                        <button onclick="startScanner('adm-prod-barcode')" class="bg-gray-200 p-2 rounded text-xs">📷 Scan</button>
+                    </div>
+                    <input id="adm-prod-name" type="text" placeholder="Product Name (ex: Lucky Me Beef)" class="w-full p-2 border rounded">
+                    <input id="adm-prod-price" type="number" placeholder="Price (₱)" class="w-full p-2 border rounded">
+                    <button onclick="saveProduct()" class="w-full bg-blue-600 text-white font-bold py-2 rounded hover:bg-blue-700 transition">Save to Inventory</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- DATA INITIALIZATION ---
+        let products = JSON.parse(localStorage.getItem('ss_products')) || {};
+        let sales = JSON.parse(localStorage.getItem('ss_sales')) || [];
+        let users = JSON.parse(localStorage.getItem('ss_users')) || [{user: 'admin', pass: 'admin123', role: 'admin'}];
+        
+        let currentUser = null;
+        let currentShiftSales = 0;
+
+        // --- AUTHENTICATION ---
+        function attemptLogin() {
+            const u = document.getElementById('login-user').value;
+            const p = document.getElementById('login-pass').value;
+
+            const foundUser = users.find(x => x.user === u && x.pass === p);
+
+            if (foundUser) {
+                currentUser = foundUser;
+                currentShiftSales = 0;
+                document.getElementById('login-screen').classList.add('hidden');
+                
+                if (foundUser.role === 'admin') {
+                    showAdmin();
+                } else {
+                    showPOS();
+                }
+            } else {
+                alert("Maling Username o Password!");
+            }
+        }
+
+        function logout() {
+            if (currentUser.role !== 'admin') {
+                alert(`Duty Finished!\nUser: ${currentUser.user}\nShift Sales: ₱${currentShiftSales.toFixed(2)}`);
+            }
+            location.reload();
+        }
+
+        // --- INTERFACE TOGGLES ---
+        function showPOS() {
+            document.getElementById('pos-interface').classList.remove('hidden');
+            document.getElementById('active-user-display').innerText = `Staff: ${currentUser.user}`;
+            renderInventory();
+            updateSalesDisplay();
+        }
+
+        function showAdmin() {
+            document.getElementById('admin-interface').classList.remove('hidden');
+            renderUserList();
+        }
+
+        // --- ADMIN FUNCTIONS ---
+        function addUser() {
+            const u = document.getElementById('adm-user-name').value;
+            const p = document.getElementById('adm-user-pass').value;
+            if(!u || !p) return alert("Punan lahat ng fields");
+            
+            users.push({user: u, pass: p, role: 'staff'});
+            localStorage.setItem('ss_users', JSON.stringify(users));
+            renderUserList();
+            alert("User Added!");
+        }
+
+        function renderUserList() {
+            const list = document.getElementById('user-list');
+            list.innerHTML = users.map(u => `<li>👤 ${u.user} (${u.role})</li>`).join('');
+        }
+
+        function saveProduct() {
+            const bc = document.getElementById('adm-prod-barcode').value;
+            const nm = document.getElementById('adm-prod-name').value;
+            const pr = parseFloat(document.getElementById('adm-prod-price').value);
+
+            if(!bc || !nm || isNaN(pr)) return alert("Ayusin ang product details");
+
+            products[bc] = { name: nm, price: pr, stock: products[bc]?.stock || 0 };
+            localStorage.setItem('ss_products', JSON.stringify(products));
+            alert("Product Updated!");
+            document.getElementById('adm-prod-barcode').value = "";
+            document.getElementById('adm-prod-name').value = "";
+            document.getElementById('adm-prod-price').value = "";
+        }
+
+        // --- POS FUNCTIONS ---
+        function posAction(type) {
+            const bc = document.getElementById('pos-barcode').value;
+            const item = products[bc];
+
+            if(!item) return alert("Product not found! Ipa-register muna sa Admin.");
+
+            if(type === 'out') {
+                if(item.stock <= 0) return alert("UBOS NA ANG STOCK!");
+                item.stock--;
+                sales.push({ date: new Date().toLocaleDateString(), amount: item.price, user: currentUser.user });
+                currentShiftSales += item.price;
+            } else {
+                item.stock++;
+            }
+
+            localStorage.setItem('ss_products', JSON.stringify(products));
+            localStorage.setItem('ss_sales', JSON.stringify(sales));
+            renderInventory();
+            updateSalesDisplay();
+            document.getElementById('pos-barcode').value = "";
+        }
+
+        function renderInventory() {
+            const tbody = document.getElementById('pos-inventory-table');
+            tbody.innerHTML = "";
+            
+            // Sort Descending (Least Stock first)
+            const sorted = Object.entries(products).sort((a,b) => a[1].stock - b[1].stock);
+
+            sorted.forEach(([bc, data]) => {
+                const status = data.stock <= 5 ? '🔴 Low Stock' : '🟢 Good';
+                tbody.innerHTML += `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="p-3 font-medium">${data.name} <br><span class="text-xs text-gray-400">${bc}</span></td>
+                        <td class="p-3 text-center">₱${data.price.toFixed(2)}</td>
+                        <td class="p-3 text-center font-bold ${data.stock <= 5 ? 'text-red-600' : ''}">${data.stock}</td>
+                        <td class="p-3 text-center text-xs">${status}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function updateSalesDisplay() {
+            const today = new Date().toLocaleDateString();
+            const total = sales.filter(s => s.date === today).reduce((sum, s) => sum + s.amount, 0);
+            document.getElementById('pos-today-sales').innerText = `₱${total.toFixed(2)}`;
+        }
+
+        // --- SCANNER ENGINE ---
+        function startScanner(targetInputId = 'pos-barcode') {
+            Quagga.init({
+                inputStream: { name: "Live", type: "LiveStream", target: document.querySelector('#interactive') },
+                decoder: { readers: ["ean_reader", "code_128_reader", "upc_reader"] }
+            }, (err) => {
+                if (err) return alert("Camera Error: " + err);
+                Quagga.start();
+            });
+
+            Quagga.onDetected((data) => {
+                document.getElementById(targetInputId).value = data.codeResult.code;
+                Quagga.stop();
+                // Vibration feedback para sa mobile
+                if (navigator.vibrate) navigator.vibrate(100);
+            });
+        }
+
+        function stopScanner() { Quagga.stop(); }
+    </script>
+</body>
+</html>
